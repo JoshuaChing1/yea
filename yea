@@ -1,0 +1,77 @@
+-- TraceTorso.lua
+-- Press T to toggle a red dot that traces the closest player's torso (HumanoidRootPart)
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+-- GUI setup
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "TraceGUI"
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+local fakeCursor = Instance.new("Frame")
+fakeCursor.Size = UDim2.fromOffset(10, 10)
+fakeCursor.BackgroundColor3 = Color3.new(1, 0, 0)
+fakeCursor.Visible = false
+fakeCursor.Parent = screenGui
+
+-- Current state
+local tracingEnabled = false
+local targetTorso = nil
+
+-- Find closest player
+local function getClosestPlayer()
+    local closest = nil
+    local closestDist = math.huge
+    local myChar = player.Character
+    if not myChar or not myChar.PrimaryPart then return nil end
+
+    for _, other in ipairs(Players:GetPlayers()) do
+        if other ~= player and other.Character and other.Character.PrimaryPart then
+            local dist = (other.Character.PrimaryPart.Position - myChar.PrimaryPart.Position).Magnitude
+            if dist < closestDist then
+                closestDist = dist
+                closest = other
+            end
+        end
+    end
+    return closest
+end
+
+-- Toggle tracing with T
+UserInputService.InputBegan:Connect(function(input, gp)
+    if gp then return end
+    if input.KeyCode == Enum.KeyCode.T then
+        tracingEnabled = not tracingEnabled
+        if tracingEnabled then
+            local targetPlayer = getClosestPlayer()
+            if targetPlayer and targetPlayer.Character then
+                targetTorso = targetPlayer.Character:WaitForChild("HumanoidRootPart")
+                print("Now tracing torso of:", targetPlayer.Name)
+            else
+                targetTorso = nil
+                print("No players found to trace.")
+            end
+        else
+            fakeCursor.Visible = false
+            print("Tracing disabled")
+        end
+    end
+end)
+
+-- Update loop
+RunService.RenderStepped:Connect(function()
+    if tracingEnabled and targetTorso and targetTorso:IsDescendantOf(workspace) then
+        local screenPos, onScreen = camera:WorldToViewportPoint(targetTorso.Position)
+        if onScreen then
+            fakeCursor.Position = UDim2.fromOffset(screenPos.X, screenPos.Y)
+            fakeCursor.Visible = true
+        else
+            fakeCursor.Visible = false
+        end
+    end
+end)
